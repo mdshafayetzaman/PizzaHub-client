@@ -19,8 +19,7 @@ import AuthToggle from './auth-toggle'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { authClient, signIn, signUp } from '@/lib/auth-client'
-import { ROLE_HOME, normalizeRole } from '@/lib/roles'
+import { signIn, signUp } from '@/lib/auth-client'
 
 const roles = [
   { value: 'customer', label: 'Customer', icon: User },
@@ -55,9 +54,7 @@ export default function SignUpForm({ callbackUrl }: SignUpFormProps) {
       return
     }
 
-    const session = await authClient.getSession()
-    const role = normalizeRole((session?.data?.user as { role?: unknown } | undefined)?.role)
-    router.replace(ROLE_HOME[role])
+    router.replace('/')
     router.refresh()
   }
 
