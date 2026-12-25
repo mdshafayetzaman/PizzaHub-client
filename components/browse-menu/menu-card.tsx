@@ -6,7 +6,6 @@ import { useState } from 'react'
 import { Clock, Star, ArrowRight, ShoppingBag, Flame } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
-import { useSession } from '@/lib/auth-client'
 import { useCart } from '@/lib/cart-context'
 import { formatPrice, type MenuItem } from '@/lib/data'
 
@@ -18,18 +17,11 @@ const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1513104890138-7c749659
 
 export default function MenuCard({ item }: MenuCardProps) {
   const router = useRouter()
-  const { data: session, isPending } = useSession()
   const { addItem } = useCart()
   const [imgSrc, setImgSrc] = useState(item.image || FALLBACK_IMAGE)
 
   const handleViewDetails = () => {
-    if (isPending) return
-    const detailsPath = `/browse-menu/${item.id}`
-    if (!session?.user) {
-      router.push(`/sign-in?callbackUrl=${encodeURIComponent(detailsPath)}`)
-      return
-    }
-    router.push(detailsPath)
+    router.push(`/browse-menu/${item.id}`)
   }
 
   const handleAddToCart = () => {
@@ -42,18 +34,9 @@ export default function MenuCard({ item }: MenuCardProps) {
   }
 
   const handleOrderNow = () => {
-    if (isPending) return
-    const orderPath = `/menu/${item.id}/order`
-    if (!session?.user) {
-      router.push(`/sign-in?callbackUrl=${encodeURIComponent(orderPath)}`)
-      return
-    }
-    const role = String((session.user as { role?: unknown }).role || '').toLowerCase()
-    if (role === 'vendor' || role === 'admin') {
-      toast.error('Only customers can place pizza orders.')
-      return
-    }
-    router.push(orderPath)
+    // Let the server-side order page enforce auth/role with the real session.
+    // The client session can be stale during hydration and falsely redirect signed-in users.
+    router.push(`/menu/${item.id}/order`)
   }
 
   return (
@@ -128,7 +111,6 @@ export default function MenuCard({ item }: MenuCardProps) {
           <button
             type="button"
             onClick={handleViewDetails}
-            disabled={isPending}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-4 text-sm font-bold text-white transition-all duration-300 hover:border-orange-500/40 hover:bg-orange-500/10 hover:text-orange-300 disabled:opacity-60"
           >
             View Details
@@ -137,7 +119,7 @@ export default function MenuCard({ item }: MenuCardProps) {
           <button
             type="button"
             onClick={handleOrderNow}
-            disabled={!item.isAvailable || isPending}
+            disabled={!item.isAvailable}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-orange-500 px-4 text-sm font-bold text-white transition-all duration-300 hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Order Now

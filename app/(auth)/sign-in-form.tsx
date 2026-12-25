@@ -7,8 +7,7 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
 import AuthToggle from './auth-toggle'
-import { authClient, signIn } from '@/lib/auth-client'
-import { ROLE_HOME, normalizeRole } from '@/lib/roles'
+import { signIn } from '@/lib/auth-client'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -32,13 +31,6 @@ export default function SignInForm({ callbackUrl }: SignInFormProps) {
   const [socialLoading, setSocialLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
   const hasExplicitCallback = !!callbackUrl && safeCallbackUrl !== '/'
-
-  const resolvePostAuthRedirect = async () => {
-    if (hasExplicitCallback) return safeCallbackUrl
-    const session = await authClient.getSession()
-    const role = normalizeRole((session?.data?.user as { role?: unknown } | undefined)?.role)
-    return ROLE_HOME[role]
-  }
 
   const handleGoogleSignIn = async () => {
     setErrorMessage('')
@@ -90,8 +82,8 @@ export default function SignInForm({ callbackUrl }: SignInFormProps) {
       }
 
       toast.success('Signed in successfully.')
-      const target = await resolvePostAuthRedirect()
-      router.push(target)
+      // Email sign-in lands on home by default; explicit callbacks are preserved.
+      router.replace(safeCallbackUrl)
       router.refresh()
     } catch {
       const message = 'Something went wrong. Please try again.'

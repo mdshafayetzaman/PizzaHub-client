@@ -5,12 +5,7 @@ import { ROLE_HOME } from '@/lib/roles'
 import { getCurrentUser } from '@/lib/session'
 
 async function ProfileRedirect() {
-  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
-  try {
-    user = await getCurrentUser()
-  } catch (error) {
-    console.error('[profile] Failed to resolve current user', error)
-  }
+  const user = await getCurrentUser()
 
   if (!user) {
     redirect('/sign-in?callbackUrl=%2Fprofile')

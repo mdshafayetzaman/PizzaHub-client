@@ -25,7 +25,9 @@ export async function proxy(request: NextRequest) {
     const role = normalizeRole((session?.user as { role?: unknown } | undefined)?.role)
 
     if (!session) {
-      return NextResponse.redirect(new URL('/sign-in', request.url))
+      const signInUrl = new URL('/sign-in', request.url)
+      signInUrl.searchParams.set('callbackUrl', pathname)
+      return NextResponse.redirect(signInUrl)
     }
 
     // Redirect /dashboard/customer -> /dashboard/customers for canonical path compatibility.
@@ -41,10 +43,13 @@ export async function proxy(request: NextRequest) {
 
     return NextResponse.next()
   } catch (error) {
+    // Do not redirect to sign-in on server-side auth lookup failures: that falsely logs users out.
+    // Keep protection enabled by failing closed with an explicit server error.
     console.error('Dashboard proxy auth error:', error)
-    const signInUrl = new URL('/sign-in', request.url)
-    signInUrl.searchParams.set('callbackUrl', pathname)
-    return NextResponse.redirect(signInUrl)
+    return new NextResponse('Authentication service unavailable. Please try again.', {
+      status: 503,
+      headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' },
+    })
   }
 }
 

@@ -1,6 +1,6 @@
 import { ObjectId, type Filter } from 'mongodb'
 
-import { db } from './mongodb'
+import { getMongoDb } from './mongodb'
 
 export const ORDER_STATUSES = [
   'pending',
@@ -43,7 +43,8 @@ export type VendorOrderResponse = Omit<VendorOrderDocument, '_id'> & {
 
 const ORDERS_COLLECTION = 'orders'
 
-export function ordersCollection() {
+export async function ordersCollection() {
+  const db = await getMongoDb()
   return db.collection<VendorOrderDocument>(ORDERS_COLLECTION)
 }
 
@@ -71,7 +72,8 @@ export function serializeOrder(order: VendorOrderDocument): VendorOrderResponse 
  * vendor's user id. Any vendorId supplied by the client is ignored.
  */
 export async function findOrdersByVendor(vendorId: string) {
-  const orders = await ordersCollection()
+  const collection = await ordersCollection()
+  const orders = await collection
     .find({ vendorId } satisfies Filter<VendorOrderDocument>)
     .sort({ createdAt: -1 })
     .toArray()
@@ -84,7 +86,8 @@ export async function findVendorOrderById(vendorId: string, orderId: string) {
     return { error: 'invalid_id' as const }
   }
 
-  const order = await ordersCollection().findOne({
+  const collection = await ordersCollection()
+  const order = await collection.findOne({
     _id: new ObjectId(orderId),
     vendorId,
   } satisfies Filter<VendorOrderDocument>)
@@ -106,7 +109,8 @@ export async function updateVendorOrderStatus(
   }
 
   const now = new Date()
-  const result = await ordersCollection().findOneAndUpdate(
+  const collection = await ordersCollection()
+  const result = await collection.findOneAndUpdate(
     {
       _id: new ObjectId(orderId),
       vendorId,

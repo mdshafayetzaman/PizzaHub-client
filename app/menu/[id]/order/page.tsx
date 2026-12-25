@@ -1,9 +1,7 @@
 import { Suspense } from 'react'
-import { redirect } from 'next/navigation'
 import { Loader2 } from 'lucide-react'
 
 import OrderFormClient from '@/components/order/OrderFormClient'
-import { getCurrentUser } from '@/lib/session'
 
 type OrderPageProps = {
   params: Promise<{ id: string }>
@@ -20,24 +18,7 @@ function OrderLoading() {
 
 async function OrderContent({ params }: OrderPageProps) {
   const { id } = await params
-  const orderPath = `/menu/${encodeURIComponent(id)}/order`
-
-  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
-  try {
-    user = await getCurrentUser()
-  } catch (error) {
-    console.error('[menu/[id]/order] Failed to resolve current user', error)
-  }
-
-  if (!user) {
-    redirect(`/sign-in?callbackUrl=${encodeURIComponent(orderPath)}`)
-  }
-
-  if (user.role !== 'customer') {
-    redirect('/browse-menu')
-  }
-
-  return <OrderFormClient pizzaId={id} user={{ name: user.name || '', email: user.email || '' }} />
+  return <OrderFormClient pizzaId={id} />
 }
 
 export default function MenuOrderPage({ params }: OrderPageProps) {

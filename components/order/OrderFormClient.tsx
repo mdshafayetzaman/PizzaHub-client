@@ -1,16 +1,20 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { AlertCircle, Loader2, RefreshCw } from 'lucide-react'
 
 import OrderForm from './OrderForm'
+import { useSession } from '@/lib/auth-client'
 import { getMenuItemById, getMenuItems, getMenuImage, getMenuName } from '@/lib/api/menu'
 import { getMenuItem, type MenuItem } from '@/lib/data'
 
 type OrderFormClientProps = {
   pizzaId: string
-  user: { name: string; email: string }
 }
+
+const FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1513104890138-7c749659a591?w=900&h=700&fit=crop'
 
 function toMenuItem(
   record: Awaited<ReturnType<typeof getMenuItemById>>,
@@ -20,10 +24,11 @@ function toMenuItem(
   const name = getMenuName(record)
   const image = getMenuImage(record)
   const price = Number(record.price)
-  if (!name || !image || Number.isNaN(price)) return null
+  if (!name || !Number.isFinite(price)) return null
 
   const resolvedId = String(record._id || record.id || id)
   const hasRealId = /^[a-fA-F0-9]{24}$/.test(String(record._id || record.id || ''))
+  const status = String(record.status || record.approvalStatus || 'active').toLowerCase()
 
   return {
     id: resolvedId,
@@ -31,24 +36,38 @@ function toMenuItem(
     description: record.description || 'Delicious pizza made fresh to order.',
     price,
     category: (record.category as MenuItem['category']) || 'Classic',
-    image,
+    image: image || FALLBACK_IMAGE,
     rating: 4.5,
     reviews: 0,
     toppings: [],
     calories: 0,
     prepTime: record.preparationTime || '15-20 min',
-    isAvailable:
-      String(record.status || record.approvalStatus || 'active').toLowerCase() !==
-      'inactive',
+    isAvailable: status !== 'inactive' && status !== 'unavailable' && status !== 'rejected',
     isDemo: Boolean((record as { isDemo?: unknown }).isDemo) && !hasRealId,
   }
 }
 
-export default function OrderFormClient({ pizzaId, user }: OrderFormClientProps) {
+export default function OrderFormClient({ pizzaId }: OrderFormClientProps) {
+  const router = useRouter()
+  const { data: session, isPending: sessionPending } = useSession()
   const [pizza, setPizza] = useState<MenuItem | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [isLocalOnly, setIsLocalOnly] = useState(false)
+
+  const orderPath = `/menu/${encodeURIComponent(pizzaId)}/order`
+
+  useEffect(() => {
+    if (sessionPending) return
+    if (!session?.user) {
+      router.replace(`/sign-in?callbackUrl=${encodeURIComponent(orderPath)}`)
+      return
+    }
+    const role = String((session.user as { role?: unknown }).role || '').toLowerCase()
+    if (role && role !== 'customer') {
+      router.replace('/browse-menu')
+    }
+  }, [sessionPending, session, router, orderPath])
 
   const loadPizza = useCallback(async () => {
     try {
@@ -146,11 +165,31 @@ export default function OrderFormClient({ pizzaId, user }: OrderFormClientProps)
     setLoading(false)
   }
 
-  if (loading) {
+  if (sessionPending || loading) {
     return (
       <div className="rounded-3xl border border-white/10 bg-[#1A1917]/90 p-8 text-center">
         <Loader2 className="mx-auto size-10 animate-spin text-orange-500" />
-        <p className="mt-4 text-sm text-neutral-400">Loading pizza details...</p>
+        <p className="mt-4 text-sm text-neutral-400">
+          {sessionPending ? 'Checking your session...' : 'Loading pizza details...'}
+        </p>
+      </div>
+    )
+  }
+
+  if (!session?.user) {
+    return (
+      <div className="rounded-3xl border border-white/10 bg-[#1A1917]/90 p-8 text-center">
+        <Loader2 className="mx-auto size-10 animate-spin text-orange-500" />
+        <p className="mt-4 text-sm text-neutral-400">Redirecting to sign in...</p>
+      </div>
+    )
+  }
+
+  const role = String((session.user as { role?: unknown }).role || '').toLowerCase()
+  if (role && role !== 'customer') {
+    return (
+      <div className="rounded-3xl border border-white/10 bg-[#1A1917]/90 p-8 text-center">
+        <p className="text-sm text-neutral-400">Redirecting...</p>
       </div>
     )
   }
@@ -171,6 +210,11 @@ export default function OrderFormClient({ pizzaId, user }: OrderFormClientProps)
         </button>
       </div>
     )
+  }
+
+  const user = {
+    name: session.user.name || '',
+    email: session.user.email || '',
   }
 
   return <OrderForm pizza={pizza} user={user} isLocalOnly={isLocalOnly} />
