@@ -27,8 +27,20 @@ const roles = [
   { value: 'vendor', label: 'Vendor', icon: Store },
 ] as const
 
-export default function SignUpForm() {
+type SignUpFormProps = {
+  callbackUrl?: string
+}
+
+function getSafeCallbackUrl(callbackUrl?: string) {
+  if (!callbackUrl) return '/'
+  if (!callbackUrl.startsWith('/') || callbackUrl.startsWith('//')) return '/'
+  return callbackUrl
+}
+
+export default function SignUpForm({ callbackUrl }: SignUpFormProps) {
   const router = useRouter()
+  const safeCallbackUrl = getSafeCallbackUrl(callbackUrl)
+  const hasExplicitCallback = !!callbackUrl && safeCallbackUrl !== '/'
 
   const [showPassword, setShowPassword] = useState(false)
   const [showConfirmPassword, setShowConfirmPassword] = useState(false)
@@ -36,7 +48,13 @@ export default function SignUpForm() {
   const [socialLoading, setSocialLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState('')
 
-  const redirectByRole = async () => {
+  const redirectAfterAuth = async () => {
+    if (hasExplicitCallback) {
+      router.replace(safeCallbackUrl)
+      router.refresh()
+      return
+    }
+
     const session = await authClient.getSession()
     const role = normalizeRole((session?.data?.user as { role?: unknown } | undefined)?.role)
     router.replace(ROLE_HOME[role])
@@ -49,7 +67,7 @@ export default function SignUpForm() {
     try {
       const { error } = await signIn.social({
         provider: 'google',
-        callbackURL: '/?signed_in=google',
+        callbackURL: hasExplicitCallback ? safeCallbackUrl : '/?signed_in=google',
         errorCallbackURL: '/sign-up',
       })
       if (error) {
@@ -106,7 +124,7 @@ export default function SignUpForm() {
       }
 
       toast.success('Account created successfully.')
-      await redirectByRole()
+      await redirectAfterAuth()
     } catch {
       const message = 'Something went wrong. Please try again.'
       setErrorMessage(message)
@@ -118,7 +136,7 @@ export default function SignUpForm() {
 
   return (
     <div>
-      <AuthToggle active="sign-up" />
+      <AuthToggle active="sign-up" callbackUrl={hasExplicitCallback ? safeCallbackUrl : undefined} />
 
       <div className="mt-8">
         <h1 className="text-3xl font-black tracking-[-0.03em] sm:text-4xl">

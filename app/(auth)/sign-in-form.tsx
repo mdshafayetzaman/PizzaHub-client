@@ -96,7 +96,7 @@ export default function SignInForm({ callbackUrl }: SignInFormProps) {
 
   return (
     <div>
-      <AuthToggle active="sign-in" />
+      <AuthToggle active="sign-in" callbackUrl={hasExplicitCallback ? safeCallbackUrl : undefined} />
 
       <div className="mt-8">
         <h1 className="text-3xl font-black tracking-[-0.03em] sm:text-4xl">
@@ -234,7 +234,7 @@ export default function SignInForm({ callbackUrl }: SignInFormProps) {
       <p className="mt-8 text-center text-sm text-neutral-500">
         New to PizzaHub?{' '}
         <Link
-          href="/sign-up"
+          href={hasExplicitCallback ? `/sign-up?callbackUrl=${encodeURIComponent(safeCallbackUrl)}` : '/sign-up'}
           className="font-semibold text-orange-400 transition hover:text-orange-300"
         >
           Create an account

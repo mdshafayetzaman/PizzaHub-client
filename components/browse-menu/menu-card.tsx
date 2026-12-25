@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { Clock, Star, ArrowRight, ShoppingBag, Flame } from 'lucide-react'
 import { toast } from '@/lib/toast'
 
+import { authClient } from '@/lib/auth-client'
 import { useCart } from '@/lib/cart-context'
 import { formatPrice, type MenuItem } from '@/lib/data'
 
@@ -20,8 +21,16 @@ export default function MenuCard({ item }: MenuCardProps) {
   const { addItem } = useCart()
   const [imgSrc, setImgSrc] = useState(item.image || FALLBACK_IMAGE)
 
-  const handleViewDetails = () => {
-    router.push(`/browse-menu/${item.id}`)
+  const handleViewDetails = async () => {
+    const { data } = await authClient.getSession()
+    const destination = `/browse-menu/${item.id}`
+
+    if (!data?.session) {
+      router.push(`/sign-in?callbackUrl=${encodeURIComponent(destination)}`)
+      return
+    }
+
+    router.push(destination)
   }
 
   const handleAddToCart = () => {

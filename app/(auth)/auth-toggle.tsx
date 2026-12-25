@@ -9,15 +9,22 @@ const tabs = [
 
 export default function AuthToggle({
   active,
+  callbackUrl,
 }: {
   active: "sign-in" | "sign-up"
+  callbackUrl?: string
 }) {
   return (
     <div className="grid grid-cols-2 gap-1 rounded-full border border-white/10 bg-white/[0.03] p-1.5">
-      {tabs.map((tab) => (
+      {tabs.map((tab) => {
+        const href = callbackUrl
+          ? `${tab.href}?callbackUrl=${encodeURIComponent(callbackUrl)}`
+          : tab.href
+
+        return (
         <Link
           key={tab.value}
-          href={tab.href}
+          href={href}
           aria-current={active === tab.value ? "page" : undefined}
           className={cn(
             "rounded-full py-2.5 text-center text-sm font-semibold transition-all duration-300",
@@ -28,7 +35,8 @@ export default function AuthToggle({
         >
           {tab.label}
         </Link>
-      ))}
+        )
+      })}
     </div>
   )
 }
